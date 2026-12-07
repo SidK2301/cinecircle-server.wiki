@@ -1,4 +1,6 @@
-CineCircle stores users, follows, movies, reviews, watchlist items, and recommendation lists in MongoDB. TMDB supplies movie search and details; the server stores movie records by TMDB ID so local features can refer to them.
+# Design
+
+CineCircle uses a local MongoDB database for users, follows, reviews, watchlists, and recommendation lists. TMDB provides remote movie search and details. The Express service stores thin movie records for local references.
 
 ```mermaid
 classDiagram
@@ -31,6 +33,8 @@ class Movie {
   +String posterPath
   +String releaseDate
   +String[] genres
+  +Date createdAt
+  +Date updatedAt
 }
 class Review {
   +String user
@@ -70,14 +74,13 @@ User "1" --> "0..*" Follow : following
 
 ## Implementation notes
 
-- All nine classes shown here are implemented. User IDs are UUID strings; movie IDs are TMDB IDs stored as strings.
-- The User `password` field stores a bcrypt hash and is excluded from normal query results. Member, Curator, and Admin are Mongoose discriminators of User.
-- Movies are fetched from TMDB by the server and cached locally. `releaseDate` is a date string; the record also stores its title, poster path, genres, and timestamps.
-- A Review references one User and one Movie and stores an integer rating from 1 to 10, text, and timestamps. A user can have one review per movie.
-- A RecommendationList belongs to a Curator. Its embedded items contain a movie ID, an optional note, and an order. Lists remain publicly readable after a curator is demoted, but only current Curators can edit them.
-- WatchlistItem and Follow are association records with unique user/movie and follower/following pairs, respectively.
-- User deletion runs cleanup for follows, reviews, recommendation lists, and watchlist items.
+- The diagram reflects the implemented Mongoose models: `User` with Member, Curator, and Admin discriminators; `Movie`; `Review`; `RecommendationList`; `WatchlistItem`; and `Follow`.
+- Passwords are stored as bcrypt hashes in the `password` field, which is excluded from normal queries. User and association IDs are strings; movie IDs are TMDB IDs stored as strings.
+- `Review.user` and `Review.movie` reference their author and movie. A user can write one review per movie. `WatchlistItem` uniquely associates a user with a movie.
+- Recommendation lists belong to a Curator. Their ordered items embed the movie ID, optional note, and order value.
+- `Follow` represents user-to-user follows; `WatchlistItem` represents the user-to-movie relationship; list items represent the recommendation-list-to-movie relationship.
+- The server routes and corresponding client pages are implemented. See the API route tables in `README.md` and the client route list in the client repository README.
 
-## Home feed status
+## Home feeds
 
-`GET /api/feed/recent` supplies recent reviews and newest members. The planned following feed (`GET /api/feed/me`) and Curator-specific Home section are not yet implemented.
+`GET /api/feed/recent` returns recent reviews and newest members. Authenticated users also see `GET /api/feed/me`, which returns recent reviews by people they follow. Curators see a Home section linking to their recommendation lists.
